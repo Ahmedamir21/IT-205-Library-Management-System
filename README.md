@@ -1,0 +1,152 @@
+# Library Management System
+
+IT 205 Enterprise Systems Architecture, Team 2, Phase 2 (client-server implementation).
+
+Team: Fadya Ebrahem Saad (202505939), Ahmed Zeyada (202507440, team leader), Zeyad Fouad (202505153), Fatma Reda Elbaz (202402632).
+
+This is a small client-server web app for a library. The browser (HTML, CSS, JavaScript) sends requests to a Flask server, and the server reads and writes a PostgreSQL database. The design follows our Phase 1 report (same six tables, same Borrow Book workflow).
+
+## What is implemented
+
+- Login for two roles (member and librarian) and member registration
+- Reading hall page: sections (categories) on a floor plan, click a section to open its shelf, click a book to see its copies and borrow it
+- Search by title, author, ISBN or category
+- Borrow workflow: member requests a book (Pending), librarian approves or rejects it, librarian records the return
+- Librarian can also record a borrow directly for a member at the desk
+- Librarian can add, edit and delete books and categories
+- Librarian dashboard (books, copies, borrowed, pending, overdue, members)
+- Member page with the borrowing history and due dates
+
+Not done yet in this phase: renewal and the reservation queue (FR-09, FR-10). The reservations table already exists in the database.
+
+## Prerequisites
+
+- Python 3.10 or newer
+- PostgreSQL 14 or newer, running on localhost port 5432
+- A browser
+
+## Setup
+
+1. Get the code and open a terminal in the project folder.
+
+2. Create a virtual environment and install the packages.
+
+   Windows:
+   ```
+   python -m venv venv
+   venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+   Linux / Mac:
+   ```
+   python3 -m venv venv
+   source venv/bin/activate
+   pip install -r requirements.txt
+   ```
+
+3. Tell the app how to reach PostgreSQL. Use your own postgres password.
+
+   Windows (PowerShell):
+   ```
+   $env:DATABASE_URL = "postgresql://postgres:YOUR_PASSWORD@localhost:5432/library"
+   ```
+   Linux / Mac:
+   ```
+   export DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/library"
+   ```
+   If you skip this, the app uses `postgres:postgres@localhost:5432/library`.
+
+4. Create the database, the tables and the sample data:
+   ```
+   python database/setup_db.py
+   ```
+   This creates a database called `library` if it does not exist, runs `database/schema.sql` and then `database/seed.sql`. Running it again resets everything to the sample data.
+
+   If you prefer psql, create the database yourself and run the two files in this order:
+   ```
+   psql -U postgres -c "CREATE DATABASE library"
+   psql -U postgres -d library -f database/schema.sql
+   psql -U postgres -d library -f database/seed.sql
+   ```
+
+## Run
+
+```
+python run.py
+```
+
+Open http://localhost:5000 in the browser. Keep the terminal open while using the app.
+
+## Sample accounts (fictional)
+
+| Role      | Email                 | Password     |
+|-----------|-----------------------|--------------|
+| Librarian | librarian@example.com | librarian123 |
+| Member    | mona@example.com      | member123    |
+| Member    | omar@example.com      | member123    |
+| Member    | laila@example.com     | member123    |
+
+## How to use it
+
+As a member:
+1. Log in (or register a new member account).
+2. In the hall, click a section, then click a book on the shelf. The bar at the bottom shows how many copies are free.
+3. Press "Request to borrow". The request is saved as Pending and one copy is taken from the available copies.
+4. Open "My books" to see the status and due date.
+5. You can also type in the search box to look for a book by title, author, ISBN or category.
+
+As a librarian:
+1. Log in with the librarian account, you land on the Librarian panel.
+2. Requests tab: approve a request when the member comes to collect the book, or reject it (the copy goes back).
+3. On loan tab: press "Record return" when the book comes back.
+4. Books and Categories tabs: add, edit and delete records.
+5. Members tab: record a borrow directly for a member at the desk.
+6. Overview tab: the dashboard numbers and the overdue list.
+
+## Rules and errors the server handles
+
+| Case | Response |
+|------|----------|
+| Book has no copies left | 409 "Book not available" |
+| Member already has the same book (Pending or Borrowed) | 409 |
+| Wrong email or password | 401 |
+| Not logged in / wrong role | 401 / 403 |
+| Missing or invalid input (empty fields, bad email, bad ISBN, short password) | 400 with the field name |
+| Duplicate email or ISBN | 409 |
+| Deleting a book or category that is still used | 409 |
+| Approving, rejecting or returning a record in the wrong state | 409 |
+| Database is down | 503 with a short message |
+
+Borrowing inserts the borrowing row and lowers `available_copies` in one transaction, and the book row is locked while it happens, so two members cannot take the last copy together. The database also has its own checks (available copies between 0 and total, one active borrow per member and book).
+
+## Project structure
+
+```
+app/
+  __init__.py       Flask app and routes (/api/...)
+  services.py       validation and business rules
+  data_access.py    all SQL queries
+  db.py             database connection
+database/
+  schema.sql        the six tables
+  seed.sql          sample data
+  setup_db.py       creates the database and loads both files
+templates/          HTML pages
+static/             CSS and JavaScript
+docs/               report with screenshots
+run.py              starts the server
+```
+
+## Main API routes
+
+| Method | Route | Who | What it does |
+|--------|-------|-----|--------------|
+| POST | /api/login, /api/register, /api/logout | all | account |
+| GET | /api/books?q=&category_id= | logged in | search books |
+| POST, PUT, DELETE | /api/books | librarian | manage books |
+| GET, POST, PUT, DELETE | /api/categories | logged in / librarian | categories |
+| POST | /api/borrow | member | request a book |
+| POST | /api/borrow/direct | librarian | record a borrow for a member |
+| GET | /api/borrowings | logged in | member sees own, librarian sees all |
+| POST | /api/borrowings/<id>/approve, reject, return | librarian | change status |
+| GET | /api/dashboard, /api/members | librarian | numbers and member list |
