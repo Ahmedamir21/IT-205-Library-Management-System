@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Library - Log in</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-card">
+      <h1>Library</h1>
+      <p class="sub">Library Management System · Team 2</p>
+
+      <div class="tabs">
+        <button id="tab-login" class="on" type="button">Log in</button>
+        <button id="tab-register" type="button">Register</button>
+      </div>
+
+      <form id="login-form">
+        <label>I am a</label>
+        <select id="l-role">
+          <option value="member">Member</option>
+          <option value="librarian">Librarian</option>
+        </select>
+        <label>Email</label>
+        <input id="l-email" type="email" autocomplete="username" placeholder="you@example.com">
+        <label>Password</label>
+        <input id="l-pass" type="password" autocomplete="current-password">
+        <div class="msg" id="l-msg"></div>
+        <button class="btn" style="width:100%;margin-top:6px">Log in</button>
+      </form>
+
+      <form id="register-form" hidden>
+        <label>Full name</label>
+        <input id="r-name" placeholder="Your full name">
+        <label>Email</label>
+        <input id="r-email" type="email" placeholder="you@example.com">
+        <div class="two">
+          <div><label>Password</label><input id="r-pass" type="password" autocomplete="new-password"></div>
+          <div><label>Phone (optional)</label><input id="r-phone"></div>
+        </div>
+        <div class="msg" id="r-msg"></div>
+        <button class="btn" style="width:100%;margin-top:6px">Create member account</button>
+      </form>
+
+      <div class="hint">
+        Sample accounts: <b>librarian@example.com</b> / librarian123<br>
+        <b>mona@example.com</b> / member123
+      </div>
+    </div>
+  </div>
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% set active = 'hall' %}
+{% block title %}Reading Hall{% endblock %}
+{% block content %}
+<div class="hall-head">
+  <h2>Reading hall</h2>
+  <div class="chips" id="chips"></div>
+  <input class="search" id="search" placeholder="Search title, author, ISBN or category" autocomplete="off">
+</div>
+
+<div class="stage" id="stage">
+  <svg id="overview" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid meet" aria-label="Library floor plan"></svg>
+
+  <div class="shelf-view" id="shelfView">
+    <div class="shelf-top">
+      <button class="btn ghost small" id="backBtn">&larr; Back to hall</button>
+      <h3 id="shelfTitle"></h3>
+      <span id="shelfCount"></span>
+    </div>
+    <div id="shelves"></div>
+  </div>
+</div>
+
+<div id="detail">
+  <button class="close-x" id="closeDetail" aria-label="Close">&times;</button>
+  <div class="detail-in" id="detailIn"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>const ROLE = "{{ user.role }}";</script>
+<script src="/static/js/hall.js"></script>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% set active = 'panel' %}
+{% block title %}Librarian panel{% endblock %}
+{% block content %}
+<div class="page">
+  <h2>Librarian panel</h2>
+
+  <div class="admin-tabs" id="tabs">
+    <button data-tab="overview" class="on">Overview</button>
+    <button data-tab="requests">Requests <span id="pendingCount"></span></button>
+    <button data-tab="loans">On loan</button>
+    <button data-tab="books">Books</button>
+    <button data-tab="categories">Categories</button>
+    <button data-tab="members">Members</button>
+  </div>
+
+  <div id="view"></div>
+</div>
+
+<dialog id="bookDlg">
+  <form id="bookForm" method="dialog">
+    <h3 id="bookDlgTitle">Add book</h3>
+    <label>Title</label><input id="f-title" required>
+    <label>Author</label><input id="f-author" required>
+    <div class="two">
+      <div><label>ISBN</label><input id="f-isbn" required></div>
+      <div><label>Total copies</label><input id="f-total" type="number" min="0" required></div>
+    </div>
+    <label>Category</label><select id="f-cat"></select>
+    <div class="msg" id="bookMsg"></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn ghost" id="bookCancel">Cancel</button>
+      <button class="btn" id="bookSave">Save</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/librarian.js"></script>
+{% endblock %}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Library{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Library <b>Hall</b></div>
+    <nav class="nav">
+      <a href="/hall" class="{{ 'active' if active == 'hall' }}">Hall</a>
+      {% if user.role == 'member' %}
+      <a href="/my-books" class="{{ 'active' if active == 'mine' }}">My books</a>
+      {% else %}
+      <a href="/librarian" class="{{ 'active' if active == 'panel' }}">Librarian panel</a>
+      {% endif %}
+    </nav>
+    <div class="who"><b>{{ user.name }}</b> · {{ user.role }}</div>
+    <button class="btn ghost small" onclick="logout()">Log out</button>
+  </header>
+  {% block content %}{% endblock %}
+  <script src="/static/js/common.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
