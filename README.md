@@ -15,9 +15,9 @@ This is a small client-server web app for a library. The browser (HTML, CSS, Jav
 - Librarian can also record a borrow directly for a member at the desk
 - Librarian can add, edit and delete books and categories
 - Librarian dashboard (books, copies, borrowed, pending, overdue, members)
-- Member page with the borrowing history and due dates
-
-Not done yet in this phase: renewal and the reservation queue (FR-09, FR-10). The reservations table already exists in the database.
+- Member page with the borrowing history, due dates and a Renew button
+- Renewal: a borrowed book can be renewed once for 7 more days, unless another member is waiting for it
+- Reservations: a member can join the queue for a book with no free copies, and a returned copy goes to the first member in the queue
 
 ## Prerequisites
 
@@ -94,6 +94,8 @@ As a member:
 3. Press "Request to borrow". The request is saved as Pending and one copy is taken from the available copies.
 4. Open "My books" to see the status and due date.
 5. You can also type in the search box to look for a book by title, author, ISBN or category.
+6. If a book has no free copies, the button changes to "Reserve this book". Your queue position shows under "My reservations" and you can leave the queue there.
+7. On a borrowed book, "Renew +7 days" works once.
 
 As a librarian:
 1. Log in with the librarian account, you land on the Librarian panel.
@@ -101,7 +103,8 @@ As a librarian:
 3. On loan tab: press "Record return" when the book comes back.
 4. Books and Categories tabs: add, edit and delete records.
 5. Members tab: record a borrow directly for a member at the desk.
-6. Overview tab: the dashboard numbers and the overdue list.
+6. Reservations tab: who is waiting for which book, in queue order. When you record a return or reject a request and someone is waiting, the copy becomes a Pending request for the first member in the queue.
+7. Overview tab: the dashboard numbers and the overdue list.
 
 ## Rules and errors the server handles
 
@@ -115,6 +118,9 @@ As a librarian:
 | Duplicate email or ISBN | 409 |
 | Deleting a book or category that is still used | 409 |
 | Approving, rejecting or returning a record in the wrong state | 409 |
+| Renewing a book twice, a book that is not borrowed, or a book someone is waiting for | 409 |
+| Reserving a book that has free copies, a book you already hold, or one you already wait for | 409 |
+| Renewing or cancelling another member's record | 404 |
 | Database is down | 503 with a short message |
 
 Borrowing inserts the borrowing row and lowers `available_copies` in one transaction, and the book row is locked while it happens, so two members cannot take the last copy together. The database also has its own checks (available copies between 0 and total, one active borrow per member and book).
@@ -149,4 +155,8 @@ run.py              starts the server
 | POST | /api/borrow/direct | librarian | record a borrow for a member |
 | GET | /api/borrowings | logged in | member sees own, librarian sees all |
 | POST | /api/borrowings/<id>/approve, reject, return | librarian | change status |
+| POST | /api/borrowings/<id>/renew | member | renew once for 7 days |
+| POST | /api/reserve | member | join the queue for a book |
+| GET | /api/reservations | logged in | member sees own, librarian sees the waiting queue |
+| POST | /api/reservations/<id>/cancel | member | leave the queue |
 | GET | /api/dashboard, /api/members | librarian | numbers and member list |
