@@ -143,7 +143,7 @@ def remove_book(book_id):
             if da.delete_book(cur, book_id) == 0:
                 raise LMSError("Book not found", 404)
     except errors.ForeignKeyViolation:
-        raise LMSError("This book has borrowing records, so it cannot be deleted", 409)
+        raise LMSError("This book has borrowing records or reservations, so it cannot be deleted", 409)
 
 
 def list_categories():
@@ -287,6 +287,8 @@ def renew(borrow_id, member_id):
             raise LMSError("Only borrowed books can be renewed", 409)
         if row["renewal_count"] >= 1:
             raise LMSError("This book was already renewed once", 409)
+        if da.get_borrow(cur, borrow_id)["is_overdue"]:
+            raise LMSError("This book is overdue, please return it instead of renewing", 409)
         da.lock_book(cur, row["book_id"])
         if da.has_waiting(cur, row["book_id"]):
             raise LMSError("Cannot renew, another member is waiting for this book", 409)

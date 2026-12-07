@@ -8,6 +8,7 @@ import sys
 from urllib.parse import urlparse
 
 import psycopg2
+from psycopg2 import sql
 
 DEFAULT_URL = "postgresql://postgres:postgres@localhost:5432/library"
 URL = os.environ.get("DATABASE_URL", DEFAULT_URL)
@@ -17,13 +18,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def create_database_if_missing():
     parsed = urlparse(URL)
     db_name = parsed.path.lstrip("/")
-    admin_url = URL.replace("/" + db_name, "/postgres")
+    admin_url = parsed._replace(path="/postgres").geturl()
     conn = psycopg2.connect(admin_url)
     conn.autocommit = True
     cur = conn.cursor()
     cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (db_name,))
     if cur.fetchone() is None:
-        cur.execute('CREATE DATABASE "%s"' % db_name)
+        cur.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(db_name)))
         print("created database", db_name)
     conn.close()
 

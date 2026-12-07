@@ -1,5 +1,6 @@
 """Flask application: routes only. Rules are in services.py, SQL in data_access.py."""
 import os
+import secrets
 from datetime import date
 from functools import wraps
 
@@ -12,7 +13,12 @@ from .services import LMSError
 
 def create_app():
     app = Flask(__name__, static_folder="../static", template_folder="../templates")
-    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-secret-change-me")
+    secret = os.environ.get("SECRET_KEY")
+    if not secret:
+        # No key set: use a random one. Sessions then reset on every restart.
+        secret = secrets.token_hex(32)
+        app.logger.warning("SECRET_KEY is not set, using a random key (logins reset on restart)")
+    app.config["SECRET_KEY"] = secret
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.json.sort_keys = False
@@ -75,10 +81,15 @@ def create_app():
     @app.errorhandler(Exception)
     def handle_other(e):
         from werkzeug.exceptions import HTTPException
+        wants_json = request.path.startswith("/api/")
         if isinstance(e, HTTPException):
-            return jsonify(error=e.description), e.code
+            if wants_json:
+                return jsonify(error=e.description), e.code
+            return e.description, e.code
         app.logger.exception(e)
-        return jsonify(error="Something went wrong on the server"), 500
+        if wants_json:
+            return jsonify(error="Something went wrong on the server"), 500
+        return "Something went wrong on the server", 500
 
     # ---------- pages ----------
 
@@ -213,7 +224,7 @@ def create_app():
         record = svc.reject(borrow_id, me()["id"])
         message = "Request rejected, the copy is available again"
         if record.get("offered_to"):
-            message = "Request rejected, the copy was given to " + record["offered_to"] + " from the queue"
+            message = "Request rejected, the copy was given to " + record["offered_to"] + " from the queue (waiting for approval)"
         return jsonify(message=message, borrowing=record)
 
     @app.post("/api/borrowings/<int:borrow_id>/return")

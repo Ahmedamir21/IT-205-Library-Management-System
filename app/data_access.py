@@ -69,7 +69,8 @@ BOOK_SELECT = (
 
 
 def search_books(cur, q, category_id):
-    like = "%" + q + "%"
+    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    like = "%" + escaped + "%"
     cur.execute(
         BOOK_SELECT +
         "WHERE (%(q)s = '' OR b.title ILIKE %(like)s OR b.author ILIKE %(like)s "

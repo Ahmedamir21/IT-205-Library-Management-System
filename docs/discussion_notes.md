@@ -25,7 +25,7 @@ The browser shows the pages and sends requests as JSON to the Flask server. Flas
 
 ## Renewal and reservations
 
-Renewal (`services.renew`): the member must own the record and the status must be Borrowed. The server refuses if `renewal_count` is already 1 or if anyone is waiting for the book. Otherwise it adds 7 days to `due_date` and sets `renewal_count` to 1.
+Renewal (`services.renew`): the member must own the record and the status must be Borrowed. The server refuses if `renewal_count` is already 1, if the book is overdue, or if anyone is waiting for the book. Otherwise it adds 7 days to `due_date` and sets `renewal_count` to 1.
 
 Reservation (`services.reserve`): allowed only when the book has no free copies, the member does not hold it, and the member is not already waiting for it. The row goes into `reservations` with status Waiting. The queue position is the number of Waiting rows for that book with an earlier `reserved_at`, plus one.
 
@@ -58,6 +58,24 @@ No copies left, duplicate borrow, wrong login, missing input, duplicate email or
 
 ### What changed from Phase 1?
 The tables and the Borrow Book workflow are the same. Renewal and the reservation queue (FR-09 and FR-10) are now implemented, and the unique index above is new.
+
+### Why can an overdue book not be renewed?
+Renewing would hide the delay and give a late book seven more days. The member has to return it first, and then can borrow it again if no one is waiting. The check is in `services.renew` and the Renew button is hidden for overdue records.
+
+### The due date counts from the request, not from approval. Why?
+FR-05 in Phase 1 says the due date is the request date plus 14 days, so we kept it. The downside is that a slow approval shortens the loan. Moving it to the approval step is a small change in `approve` if the TA prefers it.
+
+### Can a member cancel a Pending request?
+No, the librarian rejects it. This is a known limitation and it is written in the README. Phase 1 only gave the cancel action to reservations.
+
+### Why is there no CSRF token?
+The cookie is SameSite=Lax and every change goes through a POST with a JSON body. A cross-site page cannot send that with the cookie. We list it in the README as a decision, with the condition that would change it.
+
+### Why no migrations, Docker or connection pool?
+The schema is small and fixed for this phase, so `setup_db.py` is enough, and it says clearly that it wipes the data. One connection per request is fine for a few users. These would come with a real deployment, not Phase 2.
+
+### Why are there no automated tests?
+They belong to Phase 3. For Phase 2 we ran the API and the interface by hand, including the error cases in the screenshots PDF.
 
 ## Demo order (about 4 minutes)
 

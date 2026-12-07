@@ -60,7 +60,9 @@ This is a small client-server web app for a library. The browser (HTML, CSS, Jav
    ```
    python database/setup_db.py
    ```
-   This creates a database called `library` if it does not exist, runs `database/schema.sql` and then `database/seed.sql`. Running it again resets everything to the sample data.
+   This creates a database called `library` if it does not exist, runs `database/schema.sql` and then `database/seed.sql`.
+
+   **Warning: this script deletes all existing data.** `schema.sql` drops and recreates every table, so running it again resets the database to the sample data. Never run it against a database that holds real records. It is meant for setting up and for resetting before a demo.
 
    If you prefer psql, create the database yourself and run the two files in this order:
    ```
@@ -76,6 +78,15 @@ python run.py
 ```
 
 Open http://localhost:5000 in the browser. Keep the terminal open while using the app.
+
+Optional environment variables:
+
+| Variable | Default | What it does |
+|----------|---------|--------------|
+| `SECRET_KEY` | random key made at start | Signs the login cookie. If it is not set, everyone is logged out each time the server restarts. Set it to any long random text to keep logins. |
+| `FLASK_DEBUG` | off | Set to `1` for the debugger and auto reload while developing. Never use it on a shared machine. |
+| `PORT` | 5000 | Port the server listens on. |
+| `HOST` | 127.0.0.1 | Address the server listens on. |
 
 ## Sample accounts (fictional)
 
@@ -118,7 +129,7 @@ As a librarian:
 | Duplicate email or ISBN | 409 |
 | Deleting a book or category that is still used | 409 |
 | Approving, rejecting or returning a record in the wrong state | 409 |
-| Renewing a book twice, a book that is not borrowed, or a book someone is waiting for | 409 |
+| Renewing a book twice, an overdue book, a book that is not borrowed, or a book someone is waiting for | 409 |
 | Reserving a book that has free copies, a book you already hold, or one you already wait for | 409 |
 | Renewing or cancelling another member's record | 404 |
 | Database is down | 503 with a short message |
@@ -160,3 +171,18 @@ run.py              starts the server
 | GET | /api/reservations | logged in | member sees own, librarian sees the waiting queue |
 | POST | /api/reservations/<id>/cancel | member | leave the queue |
 | GET | /api/dashboard, /api/members | librarian | numbers and member list |
+
+## Known limitations
+
+- The due date is counted from the day the member sends the request (14 days), as FR-05 describes, not from the day the librarian approves it. A request that waits for approval therefore leaves fewer days.
+- A member cannot cancel a Pending request. The librarian rejects it instead, which gives the copy back. Members can cancel their own Waiting reservations.
+- A member cannot renew an overdue book. They return it first.
+- There are no automated tests yet. They belong to Phase 3. The checks so far were made by running the API and the interface by hand.
+- The server is the Flask development server. It is fine for the lab and the demo, not for production.
+- The database is created by `setup_db.py` and not by migrations. For this project the schema is small and fixed, and a reset is acceptable. A real system would use migrations.
+
+## Security notes
+
+- Passwords are hashed with Werkzeug and never stored or returned as plain text.
+- All SQL uses parameters, so input is never placed into the query text. The search escapes `%`, `_` and `\` so they are matched as normal characters.
+- The session cookie is HttpOnly and SameSite=Lax. Every state-changing route is a POST that reads JSON, and browsers do not send a cross-site JSON POST with the cookie, so there is no CSRF token. If the app ever accepts form posts, a token should be added.

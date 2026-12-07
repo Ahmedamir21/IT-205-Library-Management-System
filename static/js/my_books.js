@@ -20,7 +20,7 @@ function drawBorrowings(list) {
   }
   rows.innerHTML = list.map(b => {
     let action = '';
-    if (b.status === 'Borrowed' && b.renewal_count === 0) {
+    if (b.status === 'Borrowed' && b.renewal_count === 0 && !b.is_overdue) {
       action = '<button class="btn ghost small" data-renew="' + b.borrow_id + '">Renew +7 days</button>';
     } else if (b.status === 'Borrowed') {
       action = '<span class="who">Renewed</span>';

@@ -14,6 +14,7 @@ let members = [];              // librarian only
 let selected = null;           // selected book
 let currentView = { type: 'hall' };
 let searchTimer = null;
+let searchSeq = 0;
 
 const SPINE_COLORS = [
   ['#1f6f5c', '#d9f5ea'], ['#c98a2b', '#2b1a03'], ['#2d4f7c', '#e4eefb'],
@@ -139,6 +140,7 @@ function showShelves(title, books, view) {
 }
 
 function backToHall() {
+  searchSeq++;
   closeDetail();
   shelfView.classList.remove('show');
   svg.classList.remove('gone');
@@ -268,18 +270,19 @@ async function doDirect(btn) {
 // ---------- search ----------
 
 async function runSearch(q) {
+  const seq = ++searchSeq;
   try {
     const books = await api('/books?q=' + encodeURIComponent(q));
+    if (seq !== searchSeq) return; // an older request finished late, ignore it
     currentView = { type: 'search', q: q };
-    const keep = allBooks;
-    showShelves('Results for "' + q + '"', books, currentView);
-    allBooks = keep;
-    // results come from the server, so make them selectable too
+    // results come from the server, so keep allBooks in sync and selectable
     books.forEach(b => {
       const i = allBooks.findIndex(x => x.book_id === b.book_id);
-      if (i >= 0) allBooks[i] = b;
+      if (i >= 0) allBooks[i] = b; else allBooks.push(b);
     });
+    showShelves('Results for "' + q + '"', books, currentView);
   } catch (err) {
+    if (seq !== searchSeq) return;
     toast(err.message, 'error');
   }
 }
