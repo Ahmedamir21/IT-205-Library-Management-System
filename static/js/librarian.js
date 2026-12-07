@@ -19,6 +19,7 @@ async function render() {
     if (tab === 'overview') await renderOverview();
     if (tab === 'requests') await renderRequests();
     if (tab === 'loans') await renderLoans();
+    if (tab === 'queue') await renderQueue();
     if (tab === 'books') await renderBooks();
     if (tab === 'categories') await renderCategories();
     if (tab === 'members') await renderMembers();
@@ -55,7 +56,7 @@ async function renderOverview() {
     '<div class="tiles">' +
     tile(d.books, 'Books') + tile(d.total_copies, 'Total copies') + tile(d.available_copies, 'Available copies') +
     tile(d.borrowed, 'Borrowed now') + tile(d.pending, 'Pending requests', d.pending > 0) +
-    tile(d.overdue, 'Overdue', d.overdue > 0) + tile(d.members, 'Members') + '</div>' +
+    tile(d.overdue, 'Overdue', d.overdue > 0) + tile(d.waiting, 'Waiting in queues') + tile(d.members, 'Members') + '</div>' +
     '<div class="card"><h3 style="margin-top:0;font-weight:400">Overdue books</h3>' +
     (overdue.length
       ? '<table><thead><tr><th>Book</th><th>Member</th><th>Due</th></tr></thead><tbody>' +
@@ -96,6 +97,17 @@ async function renderLoans() {
       '</tbody></table>'
     : '<div class="empty">No books are on loan.</div>') + '</div>';
   view.querySelectorAll('[data-return]').forEach(b => b.onclick = () => act(() => api('/borrowings/' + b.dataset.return + '/return', { method: 'POST' })));
+}
+
+// ---------- reservation queues ----------
+
+async function renderQueue() {
+  const list = await api('/reservations');
+  view.innerHTML = '<div class="card">' + (list.length
+    ? '<table><thead><tr><th>Book</th><th>Member</th><th>Reserved</th><th>Position</th></tr></thead><tbody>' +
+      list.map(r => '<tr><td><b>' + esc(r.title) + '</b></td><td>' + esc(r.member_name) + '</td><td>' + fmtDate(r.reserved_at) + '</td><td>#' + r.position + '</td></tr>').join('') +
+      '</tbody></table><p class="who" style="margin:12px 4px 0">When a copy comes back, the first member in the queue gets a Pending request for it.</p>'
+    : '<div class="empty">Nobody is waiting for a book.</div>') + '</div>';
 }
 
 // ---------- books ----------

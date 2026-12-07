@@ -9,6 +9,7 @@ const detailIn = document.getElementById('detailIn');
 let categories = [];
 let allBooks = [];
 let myActive = new Set();      // book ids the member already holds (member only)
+let myWaiting = new Map();     // book id -> reservation the member is waiting in
 let members = [];              // librarian only
 let selected = null;           // selected book
 let currentView = { type: 'hall' };
@@ -24,13 +25,14 @@ const SPINE_COLORS = [
 
 async function loadAll() {
   const calls = [api('/categories'), api('/books')];
-  if (ROLE === 'member') calls.push(api('/borrowings'));
+  if (ROLE === 'member') calls.push(api('/borrowings'), api('/reservations'));
   else calls.push(api('/members'));
-  const [cats, books, extra] = await Promise.all(calls);
+  const [cats, books, extra, queue] = await Promise.all(calls);
   categories = cats;
   allBooks = books;
   if (ROLE === 'member') {
     myActive = new Set(extra.filter(b => b.status === 'Pending' || b.status === 'Borrowed').map(b => b.book_id));
+    myWaiting = new Map(queue.filter(r => r.status === 'Waiting').map(r => [r.book_id, r]));
   } else {
     members = extra;
   }
@@ -172,8 +174,13 @@ function renderDetail() {
   if (ROLE === 'member') {
     if (myActive.has(b.book_id)) {
       action = '<button class="btn" disabled>You already have this book</button>';
+    } else if (myWaiting.has(b.book_id)) {
+      const r = myWaiting.get(b.book_id);
+      action = '<button class="btn" disabled>You are number ' + r.position + ' in the queue</button>' +
+               '<button class="btn ghost small" id="leaveBtn">Leave the queue</button>';
     } else if (b.available_copies === 0) {
-      action = '<button class="btn" disabled>No copies left</button>';
+      action = '<button class="btn amber" id="reserveBtn">Reserve this book</button>' +
+               '<div class="note">No copies left. You will get the next returned copy, in queue order.</div>';
     } else {
       action = '<button class="btn" id="borrowBtn">Request to borrow</button>' +
                '<div class="note">Collect it from the library after the librarian approves.</div>';
@@ -192,6 +199,10 @@ function renderDetail() {
   if (borrowBtn) borrowBtn.onclick = () => doBorrow(borrowBtn);
   const directBtn = document.getElementById('directBtn');
   if (directBtn) directBtn.onclick = () => doDirect(directBtn);
+  const reserveBtn = document.getElementById('reserveBtn');
+  if (reserveBtn) reserveBtn.onclick = () => doReserve(reserveBtn);
+  const leaveBtn = document.getElementById('leaveBtn');
+  if (leaveBtn) leaveBtn.onclick = () => doLeaveQueue(leaveBtn);
 }
 
 async function afterChange() {
@@ -211,6 +222,28 @@ async function doBorrow(btn) {
   btn.disabled = true;                      // stops double clicks
   try {
     const res = await api('/borrow', { method: 'POST', body: { book_id: selected.book_id } });
+    toast(res.message);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  await afterChange();
+}
+
+async function doReserve(btn) {
+  btn.disabled = true;
+  try {
+    const res = await api('/reserve', { method: 'POST', body: { book_id: selected.book_id } });
+    toast(res.message);
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+  await afterChange();
+}
+
+async function doLeaveQueue(btn) {
+  btn.disabled = true;
+  try {
+    const res = await api('/reservations/' + myWaiting.get(selected.book_id).reservation_id + '/cancel', { method: 'POST' });
     toast(res.message);
   } catch (err) {
     toast(err.message, 'error');
