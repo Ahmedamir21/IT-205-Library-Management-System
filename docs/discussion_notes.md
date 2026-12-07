@@ -77,7 +77,32 @@ The schema is small and fixed for this phase, so `setup_db.py` is enough, and it
 ### Why are there no automated tests?
 They belong to Phase 3. For Phase 2 we ran the API and the interface by hand, including the error cases in the screenshots PDF.
 
-## Demo order (about 4 minutes)
+## Team split (Phase 2)
+
+Everyone studies their own part and explains it to the TA.
+
+| Member | Part | Files | What to be ready to explain |
+|--------|------|-------|-----------------------------|
+| Fadya | Client (the interface) | `templates/`, `static/` | Login, hall, My books and librarian pages. How a page sends a request to the server with `fetch` on `/api/...`. How success and error messages are shown. |
+| Ahmed (Team Leader) | Database | `database/`, `app/db.py`, `app/data_access.py` | The six tables and their constraints. How the server connects to PostgreSQL (port 5432). Commit and rollback. Ahmed also uploads the submission. |
+| Zeyad | Server and rules | `app/__init__.py`, `app/services.py` | Validation, roles and status codes (201, 409, 503 and so on). The Borrow Book flow step by step. How a transaction and a row lock stop two members from taking the last copy. |
+| Fatma | Running, demo and documentation | `README.md`, `docs/`, the report, the ZIP | Testing the setup from scratch before submission. Running the demo in the discussion. Explaining deployment and what changed from Phase 1. |
+
+### Team demo order (about 3 minutes)
+
+1. Fatma starts the application.
+2. Fadya requests a book as a member.
+3. Zeyad explains how the request reached the server.
+4. Ahmed shows the new row in the database.
+5. Zeyad or Fatma triggers the "Book not available" error.
+
+### Before the discussion
+
+- Everyone reads `docs/discussion_notes.md`, which has the questions the TA is likely to ask.
+- Everyone knows the big picture: Client, then Server, then Database.
+- We agree whose laptop runs the demo.
+
+## Full demo script (about 4 minutes)
 
 1. Start PostgreSQL, run `python database/setup_db.py`, then `python run.py`.
 2. Log in as `omar@example.com`, open Computer Science, pick Operating System Concepts and request it (success).
