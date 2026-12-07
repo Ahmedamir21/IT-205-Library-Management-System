@@ -162,7 +162,7 @@ def get_borrow(cur, borrow_id):
 
 
 def lock_borrow(cur, borrow_id):
-    cur.execute("SELECT borrow_id, book_id, member_id, status FROM borrowing "
+    cur.execute("SELECT borrow_id, book_id, member_id, status, renewal_count FROM borrowing "
                 "WHERE borrow_id = %s FOR UPDATE", (borrow_id,))
     return cur.fetchone()
 
@@ -176,6 +176,73 @@ def set_borrow_status(cur, borrow_id, status, librarian_id, set_return_date=Fals
     )
 
 
+def renew_borrow(cur, borrow_id):
+    cur.execute("UPDATE borrowing SET due_date = due_date + 7, renewal_count = renewal_count + 1 "
+                "WHERE borrow_id = %s", (borrow_id,))
+
+
+# ---------- reservations ----------
+
+RES_SELECT = (
+    "SELECT r.reservation_id, r.book_id, b.title, b.author, r.member_id, m.full_name AS member_name, "
+    "r.reserved_at, r.status, "
+    "CASE WHEN r.status = 'Waiting' THEN ("
+    "  SELECT COUNT(*) FROM reservations r2 WHERE r2.book_id = r.book_id AND r2.status = 'Waiting' "
+    "  AND (r2.reserved_at, r2.reservation_id) < (r.reserved_at, r.reservation_id)) + 1 END AS position "
+    "FROM reservations r "
+    "JOIN books b ON b.book_id = r.book_id "
+    "JOIN members m ON m.member_id = r.member_id "
+)
+
+
+def insert_reservation(cur, book_id, member_id):
+    cur.execute("INSERT INTO reservations (book_id, member_id) VALUES (%s, %s) RETURNING reservation_id",
+                (book_id, member_id))
+    return cur.fetchone()["reservation_id"]
+
+
+def waiting_reservation_exists(cur, book_id, member_id):
+    cur.execute("SELECT 1 FROM reservations WHERE book_id = %s AND member_id = %s AND status = 'Waiting'",
+                (book_id, member_id))
+    return cur.fetchone() is not None
+
+
+def has_waiting(cur, book_id):
+    cur.execute("SELECT 1 FROM reservations WHERE book_id = %s AND status = 'Waiting' LIMIT 1", (book_id,))
+    return cur.fetchone() is not None
+
+
+def first_waiting(cur, book_id):
+    """The member who has waited longest for this book."""
+    cur.execute("SELECT reservation_id, member_id FROM reservations "
+                "WHERE book_id = %s AND status = 'Waiting' "
+                "ORDER BY reserved_at, reservation_id LIMIT 1 FOR UPDATE", (book_id,))
+    return cur.fetchone()
+
+
+def set_reservation_status(cur, reservation_id, status):
+    cur.execute("UPDATE reservations SET status = %s WHERE reservation_id = %s", (status, reservation_id))
+
+
+def lock_reservation(cur, reservation_id):
+    cur.execute("SELECT reservation_id, book_id, member_id, status FROM reservations "
+                "WHERE reservation_id = %s FOR UPDATE", (reservation_id,))
+    return cur.fetchone()
+
+
+def get_reservation(cur, reservation_id):
+    cur.execute(RES_SELECT + "WHERE r.reservation_id = %s", (reservation_id,))
+    return cur.fetchone()
+
+
+def list_reservations(cur, member_id=None, only_waiting=False):
+    cur.execute(RES_SELECT + "WHERE (%(m)s::int IS NULL OR r.member_id = %(m)s::int) "
+                "AND (NOT %(w)s OR r.status = 'Waiting') "
+                "ORDER BY r.book_id, r.reserved_at, r.reservation_id",
+                {"m": member_id, "w": only_waiting})
+    return cur.fetchall()
+
+
 # ---------- dashboard ----------
 
 def dashboard_numbers(cur):
@@ -186,6 +253,7 @@ def dashboard_numbers(cur):
         "(SELECT COUNT(*) FROM borrowing WHERE status = 'Borrowed') AS borrowed, "
         "(SELECT COUNT(*) FROM borrowing WHERE status = 'Pending') AS pending, "
         "(SELECT COUNT(*) FROM borrowing WHERE status = 'Borrowed' AND due_date < CURRENT_DATE) AS overdue, "
+        "(SELECT COUNT(*) FROM reservations WHERE status = 'Waiting') AS waiting, "
         "(SELECT COUNT(*) FROM members) AS members"
     )
     return cur.fetchone()

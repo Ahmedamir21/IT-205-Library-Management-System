@@ -69,6 +69,11 @@ CREATE TABLE reservations (
                    CHECK (status IN ('Waiting', 'Fulfilled', 'Cancelled'))
 );
 
+-- a member can wait only once for the same book
+CREATE UNIQUE INDEX uq_waiting_reservation
+    ON reservations (book_id, member_id)
+    WHERE status = 'Waiting';
+
 CREATE INDEX idx_books_category   ON books(category_id);
 CREATE INDEX idx_borrowing_member ON borrowing(member_id);
 CREATE INDEX idx_borrowing_book   ON borrowing(book_id);

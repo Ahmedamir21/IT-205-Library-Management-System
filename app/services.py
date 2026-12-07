@@ -129,6 +129,7 @@ def edit_book(book_id, data):
             if total < out:
                 raise LMSError(f"{out} {'copy is' if out == 1 else 'copies are'} currently borrowed, total cannot be less than that", 409)
             da.update_book(cur, book_id, title, author, isbn, category_id, total, total - out)
+            _offer_copies(cur, book_id)
             return da.get_book(cur, book_id)
     except errors.UniqueViolation:
         raise LMSError("A book with this ISBN already exists", 409)
@@ -182,6 +183,27 @@ def remove_category(category_id):
 
 # ---------- borrowing workflow ----------
 
+def _offer_copies(cur, book_id):
+    """Give free copies to the members in the queue, first come first served.
+    The member gets a Pending borrow record, so the copy stays taken until the librarian hands it over."""
+    names = []
+    while True:
+        book = da.lock_book(cur, book_id)
+        if book["available_copies"] <= 0:
+            break
+        waiting = da.first_waiting(cur, book_id)
+        if not waiting:
+            break
+        if da.active_borrow_exists(cur, book_id, waiting["member_id"]):
+            da.set_reservation_status(cur, waiting["reservation_id"], "Cancelled")
+            continue
+        da.set_reservation_status(cur, waiting["reservation_id"], "Fulfilled")
+        da.insert_borrow(cur, book_id, waiting["member_id"], None, "Pending")
+        da.change_copies(cur, book_id, -1)
+        names.append(da.get_member(cur, waiting["member_id"])["full_name"])
+    return names
+
+
 def _create_borrow(book_id, member_id, librarian_id, status):
     """Insert the borrowing row and lower available_copies in ONE transaction."""
     book_id = to_int(book_id, "Book")
@@ -234,7 +256,10 @@ def reject(borrow_id, librarian_id):
         da.lock_book(cur, row["book_id"])
         da.set_borrow_status(cur, borrow_id, "Rejected", librarian_id)
         da.change_copies(cur, row["book_id"], +1)        # the copy goes back
-        return da.get_borrow(cur, borrow_id)
+        names = _offer_copies(cur, row["book_id"])
+        record = da.get_borrow(cur, borrow_id)
+        record["offered_to"] = names[0] if names else None
+        return record
 
 
 def return_book(borrow_id, librarian_id):
@@ -247,7 +272,60 @@ def return_book(borrow_id, librarian_id):
         da.lock_book(cur, row["book_id"])
         da.set_borrow_status(cur, borrow_id, "Returned", librarian_id, set_return_date=True)
         da.change_copies(cur, row["book_id"], +1)
+        names = _offer_copies(cur, row["book_id"])
+        record = da.get_borrow(cur, borrow_id)
+        record["offered_to"] = names[0] if names else None
+        return record
+
+
+def renew(borrow_id, member_id):
+    with get_cursor() as cur:
+        row = da.lock_borrow(cur, borrow_id)
+        if not row or row["member_id"] != member_id:
+            raise LMSError("Borrow record not found", 404)
+        if row["status"] != "Borrowed":
+            raise LMSError("Only borrowed books can be renewed", 409)
+        if row["renewal_count"] >= 1:
+            raise LMSError("This book was already renewed once", 409)
+        da.lock_book(cur, row["book_id"])
+        if da.has_waiting(cur, row["book_id"]):
+            raise LMSError("Cannot renew, another member is waiting for this book", 409)
+        da.renew_borrow(cur, borrow_id)
         return da.get_borrow(cur, borrow_id)
+
+
+def reserve(member_id, book_id):
+    book_id = to_int(book_id, "Book")
+    with get_cursor() as cur:
+        book = da.lock_book(cur, book_id)
+        if not book:
+            raise LMSError("Book not found", 404)
+        if book["available_copies"] > 0:
+            raise LMSError("This book has free copies, request it instead of reserving", 409)
+        if da.active_borrow_exists(cur, book_id, member_id):
+            raise LMSError("You already have this book", 409)
+        if da.waiting_reservation_exists(cur, book_id, member_id):
+            raise LMSError("You are already in the queue for this book", 409)
+        reservation_id = da.insert_reservation(cur, book_id, member_id)
+        return da.get_reservation(cur, reservation_id)
+
+
+def cancel_reservation(reservation_id, member_id):
+    with get_cursor() as cur:
+        row = da.lock_reservation(cur, reservation_id)
+        if not row or row["member_id"] != member_id:
+            raise LMSError("Reservation not found", 404)
+        if row["status"] != "Waiting":
+            raise LMSError(f"Only waiting reservations can be cancelled (this one is {row['status']})", 409)
+        da.set_reservation_status(cur, reservation_id, "Cancelled")
+        return da.get_reservation(cur, reservation_id)
+
+
+def reservations_for(role, user_id):
+    with get_cursor() as cur:
+        if role == "member":
+            return da.list_reservations(cur, user_id, only_waiting=False)
+        return da.list_reservations(cur, None, only_waiting=True)
 
 
 def borrowings_for(role, user_id, status=None):

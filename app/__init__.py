@@ -210,13 +210,46 @@ def create_app():
     @app.post("/api/borrowings/<int:borrow_id>/reject")
     @api_login_required("librarian")
     def api_reject(borrow_id):
-        return jsonify(message="Request rejected, the copy is available again",
-                       borrowing=svc.reject(borrow_id, me()["id"]))
+        record = svc.reject(borrow_id, me()["id"])
+        message = "Request rejected, the copy is available again"
+        if record.get("offered_to"):
+            message = "Request rejected, the copy was given to " + record["offered_to"] + " from the queue"
+        return jsonify(message=message, borrowing=record)
 
     @app.post("/api/borrowings/<int:borrow_id>/return")
     @api_login_required("librarian")
     def api_return(borrow_id):
-        return jsonify(message="Return recorded", borrowing=svc.return_book(borrow_id, me()["id"]))
+        record = svc.return_book(borrow_id, me()["id"])
+        message = "Return recorded"
+        if record.get("offered_to"):
+            message = "Return recorded, the copy was given to " + record["offered_to"] + " from the queue (waiting for approval)"
+        return jsonify(message=message, borrowing=record)
+
+    @app.post("/api/borrowings/<int:borrow_id>/renew")
+    @api_login_required("member")
+    def api_renew(borrow_id):
+        record = svc.renew(borrow_id, me()["id"])
+        return jsonify(message="Renewed, the new due date is " + record["due_date"].strftime("%d %b %Y"),
+                       borrowing=record)
+
+    # ---------- reservations ----------
+
+    @app.post("/api/reserve")
+    @api_login_required("member")
+    def api_reserve():
+        record = svc.reserve(me()["id"], body().get("book_id"))
+        return jsonify(message="You are number " + str(record["position"]) + " in the queue", reservation=record), 201
+
+    @app.get("/api/reservations")
+    @api_login_required()
+    def api_reservations():
+        return jsonify(svc.reservations_for(me()["role"], me()["id"]))
+
+    @app.post("/api/reservations/<int:reservation_id>/cancel")
+    @api_login_required("member")
+    def api_cancel_reservation(reservation_id):
+        return jsonify(message="Reservation cancelled",
+                       reservation=svc.cancel_reservation(reservation_id, me()["id"]))
 
     # ---------- librarian ----------
 
